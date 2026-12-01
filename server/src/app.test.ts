@@ -391,6 +391,78 @@ test('adds request IDs and rate limits interview routes', async (context) => {
   assert.equal(createCalls, 1)
 })
 
+test('rate limiting ignores client-chosen X-Forwarded-For entries', async (context) => {
+  let createCalls = 0
+  const createController = createCreateInterviewController(async () => {
+    createCalls += 1
+    return {
+      interviewId: 'interview-test',
+      questions: [
+        {
+          id: 'q1',
+          topic: 'Structured outputs',
+          difficulty: 'intern',
+          question: 'Why might an app ask an LLM to return JSON?',
+          expectedConcepts: ['Parsing', 'Validation'],
+        },
+      ],
+    }
+  })
+  const testApp = createApp(createInterviewRoutes(createController), {
+    interviewRateLimit: {
+      windowMs: 60_000,
+      maxRequests: 1,
+    },
+  })
+  const server = testApp.listen(0)
+  await new Promise<void>((resolve) => server.once('listening', resolve))
+  context.after(() => server.close())
+
+  const { port } = server.address() as AddressInfo
+  const requestBody = JSON.stringify({
+    role: 'generative-ai-engineer',
+    level: 'intern',
+    interviewType: 'Technical',
+    questionCount: 1,
+  })
+
+  // The trusted proxy appends the real client address; the left-most entry is spoofed.
+  const statuses: number[] = []
+  for (const spoofedAddress of ['198.51.100.1', '198.51.100.2', '198.51.100.3']) {
+    const response = await fetch(`${baseUrlFromPort(port)}/api/interview/create`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': `${spoofedAddress}, 203.0.113.7`,
+      },
+      body: requestBody,
+    })
+    statuses.push(response.status)
+  }
+
+  assert.deepEqual(statuses, [201, 429, 429])
+  assert.equal(createCalls, 1)
+})
+
+test('replaces malformed request IDs instead of echoing them', async (context) => {
+  const server = app.listen(0)
+  await new Promise<void>((resolve) => server.once('listening', resolve))
+  context.after(() => server.close())
+
+  const { port } = server.address() as AddressInfo
+  const validResponse = await fetch(`${baseUrlFromPort(port)}/api/health`, {
+    headers: { 'x-request-id': 'trace-123' },
+  })
+  assert.equal(validResponse.headers.get('x-request-id'), 'trace-123')
+
+  const malformedResponse = await fetch(`${baseUrlFromPort(port)}/api/health`, {
+    headers: { 'x-request-id': `bad id ${'x'.repeat(300)}` },
+  })
+  const echoed = malformedResponse.headers.get('x-request-id') ?? ''
+  assert.notEqual(echoed, `bad id ${'x'.repeat(300)}`)
+  assert.match(echoed, /^[0-9a-f-]{36}$/)
+})
+
 function baseUrlFromPort(port: number): string {
   return `http://127.0.0.1:${port}`
 }

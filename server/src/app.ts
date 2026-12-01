@@ -28,6 +28,10 @@ export function createApp(
   app.disable('x-powered-by')
   app.set('trust proxy', 1)
   app.use(createRequestContextMiddleware())
+  app.use((_request, response, next) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    next()
+  })
   app.use(
     cors({
       origin(origin, callback) {

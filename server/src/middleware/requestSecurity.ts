@@ -19,10 +19,20 @@ const defaultRateLimitOptions: Required<RateLimitOptions> = {
   maxRequests: 20,
 }
 
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/
+
+// `request.ip` honours the app's `trust proxy` setting, so it is the address the
+// trusted proxy saw. The left-most X-Forwarded-For entry is chosen by the client
+// and must not be used as a rate-limit key.
 function getClientKey(request: Request): string {
-  const forwardedFor = request.get('x-forwarded-for')
-  const firstForwardedAddress = forwardedFor?.split(',')[0]?.trim()
-  return firstForwardedAddress ?? request.ip ?? 'unknown-client'
+  return request.ip ?? request.socket.remoteAddress ?? 'unknown-client'
+}
+
+function readRequestId(request: Request): string {
+  const headerRequestId = request.get('x-request-id')?.trim()
+  return headerRequestId && REQUEST_ID_PATTERN.test(headerRequestId)
+    ? headerRequestId
+    : randomUUID()
 }
 
 function getRequestPath(request: Request): string {
@@ -31,8 +41,7 @@ function getRequestPath(request: Request): string {
 
 export function createRequestContextMiddleware(): RequestHandler {
   return (request, response, next) => {
-    const headerRequestId = request.get('x-request-id')?.trim()
-    const requestId = headerRequestId?.length ? headerRequestId : randomUUID()
+    const requestId = readRequestId(request)
     const startedAt = Date.now()
 
     response.setHeader('x-request-id', requestId)
@@ -59,6 +68,20 @@ export function createInterviewRateLimitMiddleware(
   const windowMs = options.windowMs ?? defaultRateLimitOptions.windowMs
   const maxRequests = options.maxRequests ?? defaultRateLimitOptions.maxRequests
   const entries = new Map<string, RateLimitEntry>()
+  let nextPruneAt = Date.now() + windowMs
+
+  function pruneExpiredEntries(now: number) {
+    if (now < nextPruneAt) {
+      return
+    }
+
+    for (const [key, entry] of entries) {
+      if (entry.resetAt <= now) {
+        entries.delete(key)
+      }
+    }
+    nextPruneAt = now + windowMs
+  }
 
   return (request, response, next) => {
     if (request.method === 'OPTIONS') {
@@ -67,6 +90,7 @@ export function createInterviewRateLimitMiddleware(
     }
 
     const now = Date.now()
+    pruneExpiredEntries(now)
     const clientKey = `${getClientKey(request)}:${getRequestPath(request)}`
     const currentEntry = entries.get(clientKey)
 
