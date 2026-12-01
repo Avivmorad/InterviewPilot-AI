@@ -5,14 +5,14 @@
 Run from the project root:
 
 ```powershell
-cd C:\Users\Daniel\Desktop\InterviewPilot-AI
+cd "<path-to-InterviewPilot-AI>"
 npm install
 ```
 
 Create the server environment file:
 
 ```powershell
-cd C:\Users\Daniel\Desktop\InterviewPilot-AI\server
+cd "<path-to-InterviewPilot-AI>\server"
 Copy-Item .env.example .env
 ```
 
@@ -30,7 +30,7 @@ Do not put Gemini or Groq keys in the client.
 PowerShell window 1:
 
 ```powershell
-cd C:\Users\Daniel\Desktop\InterviewPilot-AI\client
+cd "<path-to-InterviewPilot-AI>\client"
 npm run dev
 ```
 
@@ -45,7 +45,7 @@ http://localhost:5173/
 PowerShell window 2:
 
 ```powershell
-cd C:\Users\Daniel\Desktop\InterviewPilot-AI\server
+cd "<path-to-InterviewPilot-AI>\server"
 npm run dev
 ```
 
