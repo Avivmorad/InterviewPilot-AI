@@ -105,7 +105,7 @@ InterviewPilot-AI/
 
 ### Prerequisites
 
-- Node.js 24 and npm (the same runtime used by CI)
+- Node.js 24 and npm (the same runtime used by CI; `.nvmrc` pins it, so `nvm use` picks it up). Node 22.12 or newer also works.
 - At least one server-side AI provider key:
   - [Google AI Studio](https://aistudio.google.com/) for Gemini, or
   - [GroqCloud](https://console.groq.com/) for Groq
@@ -226,14 +226,14 @@ All request bodies and AI-generated responses are validated before the applicati
 
 ```bash
 npm run check              # lint, typecheck, unit tests, and production builds
-npm run test:e2e           # core flow, responsive behavior, keyboard, and accessibility
+npm run test:e2e           # core flow, responsive behavior, keyboard, and accessibility (mocked API, no keys needed)
 npm run eval               # deterministic offline AI evaluation suite
 npm run eval:real          # optional Gemini/Groq comparison; requires both keys
 npm run scan:secrets       # scan tracked source for likely credentials
 npm run screenshots:update # refresh deterministic product screenshots
 ```
 
-Pull requests and pushes to `main` run separate client and server CI jobs. The server job also runs the offline evaluation dataset so prompt/schema regressions are treated as build failures.
+Pull requests and pushes to `main` run three CI jobs: client checks (with a tracked-file secret scan), server checks, and the Playwright end-to-end suite against a mocked API. The server job also runs the offline evaluation dataset so prompt/schema regressions are treated as build failures. The end-to-end suite needs no provider keys; run `npx playwright install chromium` once before the first local run.
 
 The evaluation tooling measures schema validity, score agreement, missing-concept coverage, provider failures, and latency. Real-provider results can be written to JSON for later comparison; they are intentionally optional because they consume external API quota.
 
@@ -277,6 +277,10 @@ For deployment variables, operational checks, rollback notes, and production smo
 - The final report summarizes completed evaluations in the browser; it is not a separately generated AI assessment.
 - `npm run eval:real` requires both Gemini and Groq credentials and may incur provider usage.
 
+## Security
+
+Provider keys live only on the server. The API validates every request and model response with Zod, limits JSON bodies to 100 KB, restricts CORS to an origin allowlist, and rate-limits interview routes per client address. See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
+
 ## Further documentation
 
 - [Project overview](docs/PROJECT_OVERVIEW.md)
@@ -284,6 +288,7 @@ For deployment variables, operational checks, rollback notes, and production smo
 - [Operations guide](docs/OPERATIONS_GUIDE.md)
 - [Portfolio release notes](docs/release/PORTFOLIO_RELEASE.md)
 - [Phase 2 roadmap](docs/roadmaps/PHASE2_ROADMAP.md)
+- [Open issues and planned work](https://github.com/Avivmorad/InterviewPilot-AI/issues)
 
 ---
 

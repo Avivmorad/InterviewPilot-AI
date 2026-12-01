@@ -605,7 +605,12 @@ export function HomePage({
       )
       window.scrollTo({ top: 0, behavior: 'auto' })
       focusFrameId = window.requestAnimationFrame(() => {
-        sessionRef.current?.focus({ preventScroll: true })
+        const session = sessionRef.current
+        // The question view focuses its answer box first; keep that focus instead of
+        // pulling it back to the session container.
+        if (session && !session.contains(document.activeElement)) {
+          session.focus({ preventScroll: true })
+        }
       })
     })
 
